@@ -775,6 +775,28 @@
       jp: [{ slug: "jpn.1", name: "J1 League" }]
     };
 
+    let lastDetail = "";
+    async function espnJson(path, query) {
+      const direct = ESPN + path + (query ? "?" + query : "");
+      const attempts = [direct];
+      if (query) attempts.push(ESPN + path);                                               // simpler request
+      attempts.push("https://api.allorigins.win/raw?url=" + encodeURIComponent(direct));   // proxy fallback
+      let lastErr;
+      for (const url of attempts) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 10000);
+        try {
+          const res = await fetch(url, { signal: ctrl.signal });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return await res.json();
+        } catch (e) {
+          lastErr = e.name === "AbortError" ? new Error("timeout") : e;
+        } finally { clearTimeout(timer); }
+      }
+      lastDetail = (lastErr && lastErr.message) || "network";
+      throw lastErr;
+    }
+
     function loadJSON(key, fallback) {
       try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
     }
@@ -784,18 +806,14 @@
     const countryMatches = cache.matches;
     const savedMatches = loadJSON("sd_saved", {});   // id -> full match, so saves outlive the 5-match window
     cache.news = cache.news || {};
+    let syncDetail = "";
     let syncing = false, syncError = false, newsError = false, newsFilter = "transfers";
 
     const TRANSFER_RE = /transfer|\bsign(s|ed|ing)\b|signing|\bloan(ed)?\b|release clause|free agent|\bmedical\b|agree[sd]? (a )?(deal|terms|fee)|\bbid\b|\bfee\b|contract|\bjoins?\b|swap deal|\b(buy|sell)-?back|[£€$]\s?\d/i;
     const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
 
     async function fetchNews(src) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 12000);
-      try {
-        const res = await fetch(`${ESPN}${src.slug}/news?limit=30`, { signal: ctrl.signal });
-        if (!res.ok) throw new Error("http " + res.status);
-        const data = await res.json();
+      const data = await espnJson(`${src.slug}/news`, `limit=30`);
         return (data.articles || []).map(a => {
           const headline = String(a.headline || "").trim();
           const desc = String(a.description || "").trim();
@@ -803,7 +821,6 @@
           if (!headline) return null;
           return { id: String(a.id || link || headline), league: src.name, headline, desc, link, published: a.published || a.lastModified || "", transfer: TRANSFER_RE.test(headline + " " + desc) };
         }).filter(Boolean);
-      } finally { clearTimeout(timer); }
     }
 
     const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -836,14 +853,8 @@
 
     async function fetchLeague(src) {
       const now = new Date(), from = new Date(now.getTime() - 9 * 864e5), to = new Date(now.getTime() + 864e5);
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 12000);
-      try {
-        const res = await fetch(`${ESPN}${src.slug}/scoreboard?limit=100&dates=${ymd(from)}-${ymd(to)}`, { signal: ctrl.signal });
-        if (!res.ok) throw new Error("http " + res.status);
-        const data = await res.json();
-        return (data.events || []).map(ev => parseEvent(ev, src.name, src.slug)).filter(Boolean);
-      } finally { clearTimeout(timer); }
+      const data = await espnJson(`${src.slug}/scoreboard`, `limit=100&dates=${ymd(from)}-${ymd(to)}`);
+      return (data.events || []).map(ev => parseEvent(ev, src.name, src.slug)).filter(Boolean);
     }
 
     /* ---------- match events (goals, cards, substitutions) ---------- */
@@ -888,12 +899,8 @@
       if (m.status !== "LIVE" && cache.events[m.id] && !force) { details[m.id] = { state: "ok", events: cache.events[m.id] }; return; }
       if (!slug) { details[m.id] = { state: "err", events: [] }; return; }
       details[m.id] = { state: "loading", events: cur ? cur.events : [] };
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 12000);
       try {
-        const res = await fetch(`${ESPN}${slug}/summary?event=${encodeURIComponent(m.id)}`, { signal: ctrl.signal });
-        if (!res.ok) throw new Error("http " + res.status);
-        const events = parseKeyEvents(await res.json());
+        const events = parseKeyEvents(await espnJson(`${slug}/summary`, `event=${encodeURIComponent(m.id)}`));
         details[m.id] = { state: "ok", events };
         if (m.status !== "LIVE" && events.length) {
           cache.events[m.id] = events;
@@ -903,7 +910,7 @@
         }
       } catch (e) {
         details[m.id] = { state: "err", events: (cur && cur.events) || [] };
-      } finally { clearTimeout(timer); }
+      }
     }
     async function toggleDetails(id) {
       if (expanded === id) { expanded = null; renderMatches(); return; }
@@ -962,6 +969,7 @@
         saveJSON("sd_saved", savedMatches);
       } else {
         syncError = true;
+        syncDetail = lastDetail;
       }
       syncing = false;
       render();
@@ -1052,7 +1060,7 @@
       } else {
         document.getElementById("active-country-title").textContent = `${countryObj.flag} ${countryName}`;
         const sub = document.getElementById("active-country-sub");
-        sub.textContent = syncError ? t.syncFailed : `${leagueSub} • ${t.latestCount}`;
+        sub.textContent = syncError ? `${t.syncFailed} [${syncDetail}]` : `${leagueSub} • ${t.latestCount}`;
         sub.className = syncError ? "err" : "";
       }
 
