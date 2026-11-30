@@ -299,6 +299,13 @@
 
     .orig-btn { background:none; border:none; color:var(--muted); font-size:.74rem; font-weight:700; cursor:pointer; padding:0; margin-top:8px; text-align:left; display:block; }
 
+    .clips { margin-top:12px; padding-top:10px; border-top:1px solid rgba(37,44,61,.6); display:flex; flex-direction:column; gap:8px; }
+    .clips h4 { font-size:.72rem; color:#60a5fa; text-transform:uppercase; letter-spacing:.4px; }
+    .clip-btn { display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:var(--surface-elevated); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:9px 11px; font-size:.82rem; font-weight:600; cursor:pointer; }
+    .clip-btn .pl { flex-shrink:0; color:#60a5fa; }
+    .clip-btn small { color:var(--muted); font-weight:600; margin-left:auto; flex-shrink:0; }
+    .clip-video { width:100%; border-radius:10px; background:#000; max-height:40vh; }
+
     /* Bottom Navigation */
     .bottom-nav {
       position: fixed;
@@ -520,6 +527,9 @@
 
     const i18n = {
       en: {
+        hl: "Highlights",
+        hlOpen: "Open video",
+        hlFailed: "Video couldn't play (it may be region-locked).",
         translateNews: "Translate news into my language",
         translated: "Translated",
         showOriginal: "Show original",
@@ -566,6 +576,9 @@
         noSaved: "No saved matches yet."
       },
       de: {
+        hl: "Highlights",
+        hlOpen: "Video öffnen",
+        hlFailed: "Video konnte nicht abgespielt werden (evtl. regional gesperrt).",
         translateNews: "News in meine Sprache übersetzen",
         translated: "Übersetzt",
         showOriginal: "Original anzeigen",
@@ -612,6 +625,9 @@
         noSaved: "Noch keine gespeicherten Spiele."
       },
       tr: {
+        hl: "Özetler",
+        hlOpen: "Videoyu aç",
+        hlFailed: "Video oynatılamadı (bölge kısıtlaması olabilir).",
         translateNews: "Haberleri dilime çevir",
         translated: "Çevrildi",
         showOriginal: "Orijinali göster",
@@ -978,6 +994,21 @@
     function findMatch(id) {
       return Object.values(countryMatches).flat().find(x => x.id === id) || savedMatches[id] || null;
     }
+    const HIGHLIGHT_SLUGS = new Set(["ger.1", "ger.2", "tur.1", "eng.1", "esp.1"]);
+    cache.vids = cache.vids || {};
+    let clipPlaying = null;
+    function parseVideos(data) {
+      const out = [];
+      (data.videos || []).forEach(v => {
+        const src = (v.links && v.links.source) || {};
+        const play = safeUrl((src.HD && src.HD.href) || (src.full && src.full.href) || (src.href) || (src.mezzanine && src.mezzanine.href) || "");
+        const web = safeUrl((v.links && v.links.web && v.links.web.href) || "");
+        if (!play && !web) return;
+        const secs = Number(v.duration) || 0;
+        out.push({ title: String(v.headline || v.title || "Highlights"), play, web, dur: secs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "" });
+      });
+      return out.slice(0, 3);
+    }
     function parseKeyEvents(data) {
       const out = [];
       (data.keyEvents || []).forEach(ev => {
@@ -1004,12 +1035,15 @@
       const slug = slugFor(m);
       const cur = details[m.id];
       if (cur && cur.state === "loading") return;
-      if (m.status !== "LIVE" && cache.events[m.id] && !force) { details[m.id] = { state: "ok", events: cache.events[m.id] }; return; }
+      if (m.status !== "LIVE" && cache.events[m.id] && !force) { details[m.id] = { state: "ok", events: cache.events[m.id], videos: cache.vids[m.id] || [] }; return; }
       if (!slug) { details[m.id] = { state: "err", events: [] }; return; }
       details[m.id] = { state: "loading", events: cur ? cur.events : [] };
       try {
-        const events = parseKeyEvents(await espnJson(`${slug}/summary`, `event=${encodeURIComponent(m.id)}`));
-        details[m.id] = { state: "ok", events };
+        const data = await espnJson(`${slug}/summary`, `event=${encodeURIComponent(m.id)}`);
+        const events = parseKeyEvents(data);
+        const videos = HIGHLIGHT_SLUGS.has(slug) ? parseVideos(data) : [];
+        details[m.id] = { state: "ok", events, videos, playing: cur && cur.playing };
+        if (m.status !== "LIVE" && videos.length) cache.vids[m.id] = videos;
         if (m.status !== "LIVE" && events.length) {
           cache.events[m.id] = events;
           const ids = Object.keys(cache.events);
@@ -1017,10 +1051,12 @@
           saveJSON("sd_cache", cache);
         }
       } catch (e) {
-        details[m.id] = { state: "err", events: (cur && cur.events) || [] };
+        details[m.id] = { state: "err", events: (cur && cur.events) || [], videos: (cur && cur.videos) || [] };
       }
     }
     async function toggleDetails(id) {
+      clipPlaying = null;
+      Object.values(details).forEach(d => { d.playing = undefined; });
       if (expanded === id) { expanded = null; renderMatches(); return; }
       expanded = id;
       const m = findMatch(id);
@@ -1029,36 +1065,65 @@
     }
     function refreshExpanded() {
       const m = expanded && findMatch(expanded);
-      if (m && m.status === "LIVE") loadDetails(m, true).then(() => { if (expanded === m.id) renderMatches(); });
+      if (m && m.status === "LIVE") loadDetails(m, true).then(() => { if (expanded === m.id && !clipPlaying) renderMatches(); });
+    }
+    function clipsHTML(m, t) {
+      const d = details[m.id];
+      if (!d || !d.videos || !d.videos.length) return "";
+      const items = d.videos.map((v, i) => {
+        if (d.playing === i && v.play) {
+          return `<video class="clip-video" controls playsinline autoplay src="${esc(v.play)}" onerror="clipFailed(this)"></video>`;
+        }
+        if (v.play) return `<button type="button" class="clip-btn" data-id="${esc(m.id)}" data-i="${i}" onclick="event.stopPropagation(); playClip(this.dataset.id, +this.dataset.i)"><span class="pl">▶</span><span>${esc(v.title)}</span>${v.dur ? `<small>${esc(v.dur)}</small>` : ""}</button>`;
+        return `<a class="clip-btn" href="${esc(v.web)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()"><span class="pl">↗</span><span>${esc(v.title)}</span><small>${t.hlOpen}</small></a>`;
+      }).join("");
+      return `<div class="clips"><h4>🎬 ${t.hl}</h4>${items}</div>`;
+    }
+    function clipFailed(el) {
+      if (el.nextElementSibling && el.nextElementSibling.classList.contains("ev-note")) return;
+      const note = document.createElement("div");
+      note.className = "ev-note err";
+      note.textContent = i18n[currentLang].hlFailed;
+      el.after(note);
+    }
+    function playClip(id, i) {
+      const d = details[id];
+      if (!d) return;
+      d.playing = i;
+      clipPlaying = id;
+      renderMatches();
     }
     function eventsHTML(m, t) {
       const d = details[m.id];
-      if (!d || (d.state === "loading" && !d.events.length)) return `<div class="events"><div class="ev-note">${t.loadingEvents}</div></div>`;
-      if (!d.events.length) return `<div class="events"><div class="ev-note ${d.state === "err" ? "err" : ""}">${d.state === "err" ? t.eventsFailed : t.noEvents}</div></div>`;
-      const icon = { goal: "⚽", yellow: "🟨", red: "🟥", sub: "🔄" };
-      const rows = d.events.map(e => {
-        let txt;
-        if (e.kind === "sub") {
-          if (/replaces/i.test(e.text)) txt = e.text.replace(/^Substitution,?\s*/i, "");
-          else {
-            const who = e.player || e.text.replace(/\s*Substitution\s*$/i, "");
-            txt = `${t.evSub} – ${who}${e.team ? " (" + e.team + ")" : ""}`;
+      if (!d || (d.state === "loading" && !d.events.length)) return `<div class="events" onclick="event.stopPropagation()"><div class="ev-note">${t.loadingEvents}</div></div>`;
+      let rows = "";
+      if (!d.events.length) {
+        rows = `<div class="ev-note ${d.state === "err" ? "err" : ""}">${d.state === "err" ? t.eventsFailed : t.noEvents}</div>`;
+      } else {
+        const icon = { goal: "⚽", yellow: "🟨", red: "🟥", sub: "🔄" };
+        rows = d.events.map(e => {
+          let txt;
+          if (e.kind === "sub") {
+            if (/replaces/i.test(e.text)) txt = e.text.replace(/^Substitution,?\s*/i, "");
+            else {
+              const who = e.player || e.text.replace(/\s*Substitution\s*$/i, "");
+              txt = `${t.evSub} – ${who}${e.team ? " (" + e.team + ")" : ""}`;
+            }
+          } else {
+            const label = e.kind === "goal" ? (e.own ? "Own goal" : t.evGoal) : e.kind === "yellow" ? t.evYellow : t.evRed;
+            txt = `${label}${e.player ? " – " + e.player : ""}${e.team ? " (" + e.team + ")" : ""}`;
           }
-        }
-        else {
-          const label = e.kind === "goal" ? (e.own ? "Own goal" : t.evGoal) : e.kind === "yellow" ? t.evYellow : t.evRed;
-          txt = `${label}${e.player ? " – " + e.player : ""}${e.team ? " (" + e.team + ")" : ""}`;
-        }
-        return `<div class="ev"><span class="min">${esc(e.min)}</span><span class="ico">${icon[e.kind]}</span><span class="txt">${esc(txt)}</span></div>`;
-      }).join("");
-      return `<div class="events">${rows}</div>`;
+          return `<div class="ev"><span class="min">${esc(e.min)}</span><span class="ico">${icon[e.kind]}</span><span class="txt">${esc(txt)}</span></div>`;
+        }).join("");
+      }
+      return `<div class="events" onclick="event.stopPropagation()">${rows}${clipsHTML(m, t)}</div>`;
     }
 
     async function syncCountry(countryId, force) {
       const stale = Date.now() - (cache.updated[countryId] || 0) > 60000;
       if (syncing || (!force && !stale)) return;
       syncing = true; syncError = false; newsError = false;
-      render();
+      softRender();
       const sources = leagueSources[countryId] || [];
       const [results, newsResults] = await Promise.all([
         Promise.allSettled(sources.map(fetchLeague)),
@@ -1086,9 +1151,11 @@
         syncDetail = lastDetail;
       }
       syncing = false;
-      render();
+      softRender();
       refreshExpanded();
     }
+
+    function softRender() { if (clipPlaying) renderStaticLabels(); else render(); }
 
     function renderStaticLabels() {
       const t = i18n[currentLang];
