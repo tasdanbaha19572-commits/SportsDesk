@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SportsDesk</title>
+<meta name="theme-color" content="#0b0e14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SportsDesk">
+
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131720;
+      --surface-elevated: #191f2c;
+      --border: #252c3d;
+      --blue: #2563eb;
+      --text: #f3f4f6;
+      --muted: #8b95a5;
+      --live-bg: rgba(34, 197, 94, 0.14);
+      --live-text: #4ade80;
+      --live-border: rgba(34, 197, 94, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: calc(16px + env(safe-area-inset-top)) 16px 16px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-badge {
+      background: var(--blue);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.8rem;
+      padding: 5px 7px;
+      border-radius: 6px;
+      letter-spacing: 0.3px;
+    }
+
+    .brand-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .settings-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Country Pills */
+    .country-pills {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin-bottom: 16px;
+      padding-bottom: 2px;
+    }
+
+    .country-pills::-webkit-scrollbar {
+      display: none;
+    }
+
+    .pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill.active {
+      color: var(--text);
+      border-color: var(--blue);
+      box-shadow: 0 0 0 1px var(--blue);
+      background: #141c2b;
+    }
+
+    /* Status Bar */
+    .status-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .status-info h2 {
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-info p {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .sync-btn {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 5-Match Rolling List */
+    .match-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .match-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .match-card.is-live {
+      border-color: #263859;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .league-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #60a5fa;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .badge-live {
+      background: var(--live-bg);
+      color: var(--live-text);
+      border: 1px solid var(--live-border);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      background: var(--live-text);
+      border-radius: 50%;
+    }
+
+    .badge-ft {
+      background: var(--surface-elevated);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .teams-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .team-name {
+      flex: 1;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .team-name.away {
+      text-align: right;
+    }
+
+    .score-pill {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      font-variant-numeric: tabular-nums;
+      min-width: 66px;
+      text-align: center;
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(37, 44, 61, 0.6);
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .save-btn {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 7px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip-row { display:flex; gap:8px; margin-bottom:2px; }
+    .chip { background:var(--surface); color:var(--muted); border:1px solid var(--border); padding:6px 14px; border-radius:999px; font-size:.8rem; font-weight:600; cursor:pointer; }
+    .chip.active { color:var(--text); border-color:var(--blue); background:#141c2b; }
+    .badge-transfer { background:rgba(245,158,11,.14); color:#fbbf24; border:1px solid rgba(245,158,11,.35); font-size:.68rem; font-weight:800; padding:2px 8px; border-radius:6px; letter-spacing:.4px; }
+    .news-headline { font-size:.95rem; font-weight:700; line-height:1.32; margin-bottom:6px; overflow-wrap:anywhere; }
+    .news-desc { font-size:.84rem; color:#c7cdd8; line-height:1.45; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+    .news-link { color:#60a5fa; font-weight:700; text-decoration:none; font-size:.78rem; }
+
+    .match-card.tappable { cursor:pointer; }
+    .events { margin-top:10px; padding-top:8px; border-top:1px solid rgba(37,44,61,.6); display:flex; flex-direction:column; gap:7px; }
+    .ev { display:flex; gap:8px; align-items:flex-start; font-size:.8rem; line-height:1.35; }
+    .ev .min { flex-shrink:0; width:40px; color:var(--muted); font-weight:700; font-variant-numeric:tabular-nums; }
+    .ev .ico { flex-shrink:0; width:20px; text-align:center; }
+    .ev .txt { overflow-wrap:anywhere; }
+    .ev-note { font-size:.78rem; color:var(--muted); }
+    .ev-note.err { color:#f87171; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+    }
+
+    .nav-inner {
+      width: 100%;
+      max-width: 480px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .nav-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 9px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .nav-tab.active {
+      background: var(--surface-elevated);
+      color: var(--text);
+    }
+
+    /* Settings Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.78);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      max-height: 88dvh;
+      overflow-y: auto;
+    }
+
+    .status-info p.err { color: #f87171; }
+    .team-name, .league-tag { overflow-wrap: anywhere; }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .modal-header h3 {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .close-btn {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .setting-group {
+      margin-bottom: 16px;
+    }
+
+    .setting-label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .lang-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .lang-btn {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 10px 8px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .lang-btn.active {
+      color: var(--text);
+      border-color: var(--blue);
+      background: #141c2b;
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 11px 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .toggle-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--blue);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo-badge">SD</span>
+        <span class="brand-name">SportsDesk</span>
+      </div>
+      <button class="settings-btn" id="settings-btn" onclick="openSettings()">Settings</button>
+    </header>
+
+    <div class="country-pills" id="country-pills"></div>
+
+    <div class="status-bar">
+      <div class="status-info">
+        <h2 id="active-country-title"></h2>
+        <p id="active-country-sub"></p>
+      </div>
+      <button class="sync-btn" id="sync-btn" onclick="syncFeed()">Sync Feed</button>
+    </div>
+
+    <main class="match-list" id="match-list"></main>
+  </div>
+
+  <nav class="bottom-nav">
+    <div class="nav-inner">
+      <button class="nav-tab active" id="tab-feed" onclick="switchTab('feed')">Feed</button>
+      <button class="nav-tab" id="tab-news" onclick="switchTab('news')">News</button>
+      <button class="nav-tab" id="tab-saved" onclick="switchTab('saved')">Saved</button>
+    </div>
+  </nav>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settings-modal" onclick="closeSettingsOnBackdrop(event)">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-title">Settings</h3>
+        <button class="close-btn" id="close-modal-btn" onclick="closeSettings()">Done</button>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label" id="lang-label">App & League Language</span>
+        <div class="lang-options">
+          <button class="lang-btn" data-lang="en" onclick="setLanguage('en')">English</button>
+          <button class="lang-btn" data-lang="de" onclick="setLanguage('de')">Deutsch</button>
+          <button class="lang-btn" data-lang="tr" onclick="setLanguage('tr')">Türkçe</button>
+        </div>
+      </div>
+
+      <div class="setting-group" style="margin-bottom: 0;">
+        <span class="setting-label" id="league-mode-label">Competition Names</span>
+        <label class="toggle-row">
+          <span id="native-league-text">Translate league & country names</span>
+          <input type="checkbox" id="localize-leagues-toggle" checked onchange="toggleLocalizeLeagues(this.checked)" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_MATCHES = 5;
+    let selectedCountryId = "de";
+    let activeTab = "feed";
+    let savedMatchIds = new Set();
+
+    let currentLang = localStorage.getItem("sd_lang") || "en";
+    let localizeLeagues = localStorage.getItem("sd_localize_leagues") !== "false";
+
+    const i18n = {
+      en: {
+        details: "Details",
+        noEvents: "No match events yet.",
+        loadingEvents: "Loading match events…",
+        eventsFailed: "Couldn't load match events.",
+        evGoal: "Goal",
+        evYellow: "Yellow card",
+        evRed: "Red card",
+        news: "News",
+        all: "All",
+        transfers: "Transfers",
+        transferBadge: "TRANSFER",
+        readMore: "Read more",
+        newsSub: "News & transfers",
+        noNews: "No news yet. Tap Sync Feed.",
+        noTransfers: "No transfer stories right now.",
+        newsFailed: "Couldn't load news – showing last saved",
+        syncing: "Syncing…",
+        syncFailed: "Couldn't reach live scores – showing last saved data",
+        noMatches: "No recent matches yet. Tap Sync Feed.",
+        ht: "HT",
+        settings: "Settings",
+        done: "Done",
+        langLabel: "App & League Language",
+        leagueModeLabel: "Competition Names",
+        nativeLeagueText: "Translate league & country names",
+        syncFeed: "Sync Feed",
+        synced: "Synced ✓",
+        latestCount: "Latest 5 matches",
+        live: "LIVE",
+        ft: "FT",
+        inProgress: "In Progress",
+        finalResult: "Final Result",
+        save: "Save",
+        saved: "Saved ✓",
+        feed: "Feed",
+        savedTab: "Saved",
+        noSaved: "No saved matches yet."
+      },
+      de: {
+        details: "Spielverlauf",
+        noEvents: "Noch keine Spielereignisse.",
+        loadingEvents: "Lade Spielereignisse…",
+        eventsFailed: "Spielereignisse nicht ladbar.",
+        evGoal: "Tor",
+        evYellow: "Gelbe Karte",
+        evRed: "Rote Karte",
+        news: "News",
+        all: "Alle",
+        transfers: "Transfers",
+        transferBadge: "TRANSFER",
+        readMore: "Weiterlesen",
+        newsSub: "News & Transfers",
+        noNews: "Noch keine News. Tippe auf Aktualisieren.",
+        noTransfers: "Gerade keine Transfermeldungen.",
+        newsFailed: "News nicht ladbar – zuletzt gespeicherte werden gezeigt",
+        syncing: "Lädt…",
+        syncFailed: "Live-Ergebnisse nicht erreichbar – letzte Daten werden gezeigt",
+        noMatches: "Noch keine aktuellen Spiele. Tippe auf Aktualisieren.",
+        ht: "HZ",
+        settings: "Einstellungen",
+        done: "Fertig",
+        langLabel: "App- & Liga-Sprache",
+        leagueModeLabel: "Wettbewerbsnamen",
+        nativeLeagueText: "Liga- & Ländernamen übersetzen",
+        syncFeed: "Aktualisieren",
+        synced: "Aktualisiert ✓",
+        latestCount: "Letzte 5 Spiele",
+        live: "LIVE",
+        ft: "ENDE",
+        inProgress: "Läuft gerade",
+        finalResult: "Endergebnis",
+        save: "Speichern",
+        saved: "Gespeichert ✓",
+        feed: "Feed",
+        savedTab: "Gespeichert",
+        noSaved: "Noch keine gespeicherten Spiele."
+      },
+      tr: {
+        details: "Maç detayları",
+        noEvents: "Henüz maç olayı yok.",
+        loadingEvents: "Maç olayları yükleniyor…",
+        eventsFailed: "Maç olayları yüklenemedi.",
+        evGoal: "Gol",
+        evYellow: "Sarı kart",
+        evRed: "Kırmızı kart",
+        news: "Haberler",
+        all: "Tümü",
+        transfers: "Transferler",
+        transferBadge: "TRANSFER",
+        readMore: "Devamını oku",
+        newsSub: "Haberler ve transferler",
+        noNews: "Henüz haber yok. Yenile'ye dokun.",
+        noTransfers: "Şu an transfer haberi yok.",
+        newsFailed: "Haberler yüklenemedi – son kayıtlılar gösteriliyor",
+        syncing: "Yükleniyor…",
+        syncFailed: "Canlı skorlara ulaşılamadı – son kayıtlı veriler gösteriliyor",
+        noMatches: "Henüz maç yok. Yenile'ye dokun.",
+        ht: "DA",
+        settings: "Ayarlar",
+        done: "Tamam",
+        langLabel: "Uygulama ve Lig Dili",
+        leagueModeLabel: "Lig İsimleri",
+        nativeLeagueText: "Lig ve ülke adlarını çevir",
+        syncFeed: "Yenile",
+        synced: "Güncellendi ✓",
+        latestCount: "Son 5 maç",
+        live: "CANLI",
+        ft: "MS",
+        inProgress: "Oynanıyor",
+        finalResult: "Maç Sonucu",
+        save: "Kaydet",
+        saved: "Kaydedildi ✓",
+        feed: "Akış",
+        savedTab: "Kaydedilenler",
+        noSaved: "Henüz kaydedilmiş maç yok."
+      }
+    };
+
+    const countries = [
+      {
+        id: "de",
+        flag: "🇩🇪",
+        names: { en: "Germany", de: "Deutschland", tr: "Almanya" },
+        leaguesSub: { en: "Bundesliga & 2. Bundesliga", de: "1. & 2. Bundesliga", tr: "Almanya Bundesliga" }
+      },
+      {
+        id: "tr",
+        flag: "🇹🇷",
+        names: { en: "Türkiye", de: "Türkei", tr: "Türkiye" },
+        leaguesSub: { en: "Turkish Süper Lig", de: "Türkische Süper Lig", tr: "Süper Lig" }
+      },
+      {
+        id: "nl",
+        flag: "🇳🇱",
+        names: { en: "Netherlands", de: "Niederlande", tr: "Hollanda" },
+        leaguesSub: { en: "Eredivisie & Eerste Divisie", de: "Eredivisie & Eerste Divisie", tr: "Hollanda Eredivisie" }
+      },
+      {
+        id: "es",
+        flag: "🇪🇸",
+        names: { en: "Spain", de: "Spanien", tr: "İspanya" },
+        leaguesSub: { en: "LaLiga", de: "LaLiga", tr: "İspanya LaLiga" }
+      },
+      {
+        id: "gb-eng",
+        flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+        names: { en: "England", de: "England", tr: "İngiltere" },
+        leaguesSub: { en: "Premier League & EFL", de: "Premier League & EFL", tr: "İngiltere Premier Lig" }
+      },
+      {
+        id: "it",
+        flag: "🇮🇹",
+        names: { en: "Italy", de: "Italien", tr: "İtalya" },
+        leaguesSub: { en: "Serie A & Serie B", de: "Serie A & Serie B", tr: "İtalya Serie A" }
+      },
+      {
+        id: "pt",
+        flag: "🇵🇹",
+        names: { en: "Portugal", de: "Portugal", tr: "Portekiz" },
+        leaguesSub: { en: "Liga Portugal", de: "Liga Portugal", tr: "Portekiz Liga Portugal" }
+      },
+      {
+        id: "fr",
+        flag: "🇫🇷",
+        names: { en: "France", de: "Frankreich", tr: "Fransa" },
+        leaguesSub: { en: "Ligue 1", de: "Ligue 1", tr: "Fransa Ligue 1" }
+      },
+      {
+        id: "be",
+        flag: "🇧🇪",
+        names: { en: "Belgium", de: "Belgien", tr: "Belçika" },
+        leaguesSub: { en: "Belgian Pro League", de: "Belgische Pro League", tr: "Belçika Pro League" }
+      },
+      {
+        id: "at",
+        flag: "🇦🇹",
+        names: { en: "Austria", de: "Österreich", tr: "Avusturya" },
+        leaguesSub: { en: "Austrian Bundesliga", de: "Österreichische Bundesliga", tr: "Avusturya Bundesliga" }
+      },
+      {
+        id: "ch",
+        flag: "🇨🇭",
+        names: { en: "Switzerland", de: "Schweiz", tr: "İsviçre" },
+        leaguesSub: { en: "Swiss Super League", de: "Schweizer Super League", tr: "İsviçre Super League" }
+      },
+      {
+        id: "gb-sct",
+        flag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+        names: { en: "Scotland", de: "Schottland", tr: "İskoçya" },
+        leaguesSub: { en: "Scottish Premiership", de: "Scottish Premiership", tr: "İskoçya Premiership" }
+      },
+      {
+        id: "br",
+        flag: "🇧🇷",
+        names: { en: "Brazil", de: "Brasilien", tr: "Brezilya" },
+        leaguesSub: { en: "Brasileirão Série A", de: "Brasileirão Série A", tr: "Brezilya Série A" }
+      },
+      {
+        id: "ar",
+        flag: "🇦🇷",
+        names: { en: "Argentina", de: "Argentinien", tr: "Arjantin" },
+        leaguesSub: { en: "Liga Profesional", de: "Liga Profesional", tr: "Arjantin Liga Profesional" }
+      },
+      {
+        id: "sa",
+        flag: "🇸🇦",
+        names: { en: "Saudi Arabia", de: "Saudi-Arabien", tr: "Suudi Arabistan" },
+        leaguesSub: { en: "Saudi Pro League", de: "Saudi Pro League", tr: "Suudi Pro Lig" }
+      },
+      {
+        id: "jp",
+        flag: "🇯🇵",
+        names: { en: "Japan", de: "Japan", tr: "Japonya" },
+        leaguesSub: { en: "J1 League", de: "J1 League", tr: "Japonya J1 Ligi" }
+      }
+    ];
+
+    const leagueTranslations = {
+      "Bundesliga": { en: "Bundesliga", de: "1. Bundesliga", tr: "Almanya Bundesliga" },
+      "2. Bundesliga": { en: "2. Bundesliga", de: "2. Bundesliga", tr: "Almanya 2. Bundesliga" },
+      "Süper Lig": { en: "Turkish Süper Lig", de: "Süper Lig", tr: "Süper Lig" },
+      "Eredivisie": { en: "Eredivisie", de: "Eredivisie", tr: "Hollanda Eredivisie" },
+      "Eerste Divisie": { en: "Eerste Divisie", de: "Eerste Divisie", tr: "Hollanda 2. Ligi" },
+      "LaLiga": { en: "LaLiga", de: "LaLiga", tr: "İspanya LaLiga" },
+      "Premier League": { en: "Premier League", de: "Premier League", tr: "İngiltere Premier Lig" },
+      "Serie A": { en: "Serie A", de: "Serie A", tr: "İtalya Serie A" },
+      "Serie B": { en: "Serie B", de: "Serie B", tr: "İtalya Serie B" },
+      "Liga Portugal": { en: "Liga Portugal", de: "Liga Portugal", tr: "Portekiz Liga Portugal" },
+      "Ligue 1": { en: "Ligue 1", de: "Ligue 1", tr: "Fransa Ligue 1" },
+      "Pro League": { en: "Pro League", de: "Pro League", tr: "Belçika Pro League" },
+      "Austrian Bundesliga": { en: "Austrian Bundesliga", de: "Bundesliga (AT)", tr: "Avusturya Bundesliga" },
+      "Swiss Super League": { en: "Swiss Super League", de: "Super League (CH)", tr: "İsviçre Super League" },
+      "Scottish Premiership": { en: "Scottish Premiership", de: "Premiership (SCO)", tr: "İskoçya Premiership" },
+      "Brasileirão Série A": { en: "Brasileirão Série A", de: "Série A (BR)", tr: "Brezilya Série A" },
+      "Liga Profesional": { en: "Liga Profesional", de: "Liga Profesional", tr: "Arjantin Liga Profesional" },
+      "Saudi Pro League": { en: "Saudi Pro League", de: "Saudi Pro League", tr: "Suudi Pro Lig" },
+      "J1 League": { en: "J1 League", de: "J1 League", tr: "Japonya J1 Ligi" }
+    };
+
+    function formatLeague(rawLeague) {
+      if (!localizeLeagues || !leagueTranslations[rawLeague]) return rawLeague;
+      return leagueTranslations[rawLeague][currentLang] || rawLeague;
+    }
+
+    /* ---------- live data (ESPN public scoreboard) ---------- */
+    const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/";
+    const leagueSources = {
+      de: [{ slug: "ger.1", name: "Bundesliga" }, { slug: "ger.2", name: "2. Bundesliga" }],
+      tr: [{ slug: "tur.1", name: "Süper Lig" }],
+      nl: [{ slug: "ned.1", name: "Eredivisie" }, { slug: "ned.2", name: "Eerste Divisie" }],
+      es: [{ slug: "esp.1", name: "LaLiga" }],
+      "gb-eng": [{ slug: "eng.1", name: "Premier League" }],
+      it: [{ slug: "ita.1", name: "Serie A" }, { slug: "ita.2", name: "Serie B" }],
+      pt: [{ slug: "por.1", name: "Liga Portugal" }],
+      fr: [{ slug: "fra.1", name: "Ligue 1" }],
+      be: [{ slug: "bel.1", name: "Pro League" }],
+      at: [{ slug: "aut.1", name: "Austrian Bundesliga" }],
+      ch: [{ slug: "sui.1", name: "Swiss Super League" }],
+      "gb-sct": [{ slug: "sco.1", name: "Scottish Premiership" }],
+      br: [{ slug: "bra.1", name: "Brasileirão Série A" }],
+      ar: [{ slug: "arg.1", name: "Liga Profesional" }],
+      sa: [{ slug: "ksa.1", name: "Saudi Pro League" }],
+      jp: [{ slug: "jpn.1", name: "J1 League" }]
+    };
+
+    function loadJSON(key, fallback) {
+      try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
+    }
+    function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+
+    const cache = loadJSON("sd_cache", { matches: {}, updated: {} });
+    const countryMatches = cache.matches;
+    const savedMatches = loadJSON("sd_saved", {});   // id -> full match, so saves outlive the 5-match window
+    cache.news = cache.news || {};
+    let syncing = false, syncError = false, newsError = false, newsFilter = "transfers";
+
+    const TRANSFER_RE = /transfer|\bsign(s|ed|ing)\b|signing|\bloan(ed)?\b|release clause|free agent|\bmedical\b|agree[sd]? (a )?(deal|terms|fee)|\bbid\b|\bfee\b|contract|\bjoins?\b|swap deal|\b(buy|sell)-?back|[£€$]\s?\d/i;
+    const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+
+    async function fetchNews(src) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const res = await fetch(`${ESPN}${src.slug}/news?limit=30`, { signal: ctrl.signal });
+        if (!res.ok) throw new Error("http " + res.status);
+        const data = await res.json();
+        return (data.articles || []).map(a => {
+          const headline = String(a.headline || "").trim();
+          const desc = String(a.description || "").trim();
+          const link = safeUrl(a.links && a.links.web && a.links.web.href);
+          if (!headline) return null;
+          return { id: String(a.id || link || headline), league: src.name, headline, desc, link, published: a.published || a.lastModified || "", transfer: TRANSFER_RE.test(headline + " " + desc) };
+        }).filter(Boolean);
+      } finally { clearTimeout(timer); }
+    }
+
+    const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const ymd = d => d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+
+    function parseEvent(ev, leagueName, slug) {
+      const comp = ev.competitions && ev.competitions[0];
+      if (!comp) return null;
+      const home = comp.competitors.find(c => c.homeAway === "home");
+      const away = comp.competitors.find(c => c.homeAway === "away");
+      if (!home || !away) return null;
+      const type = (ev.status && ev.status.type) || {};
+      if (type.state === "pre") return null;
+      if (/POSTPONED|CANCEL|ABANDON|FORFEIT|DELAYED/i.test(type.name || "")) return null;
+      const live = type.state === "in";
+      const half = /HALFTIME/i.test(type.name || "");
+      return {
+        id: String(ev.id),
+        league: leagueName,
+        slug,
+        home: home.team.shortDisplayName || home.team.displayName,
+        away: away.team.shortDisplayName || away.team.displayName,
+        homeScore: Number(home.score) || 0,
+        awayScore: Number(away.score) || 0,
+        status: live ? "LIVE" : "FT",
+        time: live ? (half ? "HT" : (ev.status.displayClock || "")) : "FT",
+        kickoff: ev.date
+      };
+    }
+
+    async function fetchLeague(src) {
+      const now = new Date(), from = new Date(now.getTime() - 9 * 864e5), to = new Date(now.getTime() + 864e5);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const res = await fetch(`${ESPN}${src.slug}/scoreboard?limit=100&dates=${ymd(from)}-${ymd(to)}`, { signal: ctrl.signal });
+        if (!res.ok) throw new Error("http " + res.status);
+        const data = await res.json();
+        return (data.events || []).map(ev => parseEvent(ev, src.name, src.slug)).filter(Boolean);
+      } finally { clearTimeout(timer); }
+    }
+
+    /* ---------- match events (goals, cards, substitutions) ---------- */
+    cache.events = cache.events || {};
+    let expanded = null;
+    const details = {};
+
+    function slugFor(m) {
+      if (m.slug) return m.slug;
+      for (const list of Object.values(leagueSources)) { const s = list.find(x => x.name === m.league); if (s) return s.slug; }
+      return null;
+    }
+    function findMatch(id) {
+      return Object.values(countryMatches).flat().find(x => x.id === id) || savedMatches[id] || null;
+    }
+    function parseKeyEvents(data) {
+      const out = [];
+      (data.keyEvents || []).forEach(ev => {
+        const label = ((ev.type && (ev.type.text || "")) + " " + (ev.type && ev.type.type || "")).toLowerCase();
+        let kind = null;
+        if (/yellow/.test(label)) kind = "yellow";
+        else if (/red/.test(label)) kind = "red";
+        else if (/substitution/.test(label)) kind = "sub";
+        else if (/goal|penalty/.test(label) && !/no goal|missed|saved|shootout/.test(label)) kind = "goal";
+        if (!kind) return;
+        const p = ev.participants && ev.participants[0] && ev.participants[0].athlete;
+        out.push({
+          kind,
+          min: (ev.clock && ev.clock.displayValue) || "",
+          player: p ? p.displayName : "",
+          team: (ev.team && (ev.team.shortDisplayName || ev.team.displayName)) || "",
+          text: String(ev.shortText || ev.text || ""),
+          own: /own goal/.test(label)
+        });
+      });
+      return out;
+    }
+    async function loadDetails(m, force) {
+      const slug = slugFor(m);
+      const cur = details[m.id];
+      if (cur && cur.state === "loading") return;
+      if (m.status !== "LIVE" && cache.events[m.id] && !force) { details[m.id] = { state: "ok", events: cache.events[m.id] }; return; }
+      if (!slug) { details[m.id] = { state: "err", events: [] }; return; }
+      details[m.id] = { state: "loading", events: cur ? cur.events : [] };
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const res = await fetch(`${ESPN}${slug}/summary?event=${encodeURIComponent(m.id)}`, { signal: ctrl.signal });
+        if (!res.ok) throw new Error("http " + res.status);
+        const events = parseKeyEvents(await res.json());
+        details[m.id] = { state: "ok", events };
+        if (m.status !== "LIVE" && events.length) {
+          cache.events[m.id] = events;
+          const ids = Object.keys(cache.events);
+          if (ids.length > 80) ids.slice(0, ids.length - 60).forEach(k => delete cache.events[k]);
+          saveJSON("sd_cache", cache);
+        }
+      } catch (e) {
+        details[m.id] = { state: "err", events: (cur && cur.events) || [] };
+      } finally { clearTimeout(timer); }
+    }
+    async function toggleDetails(id) {
+      if (expanded === id) { expanded = null; renderMatches(); return; }
+      expanded = id;
+      const m = findMatch(id);
+      renderMatches();
+      if (m) { await loadDetails(m, false); if (expanded === id) renderMatches(); }
+    }
+    function refreshExpanded() {
+      const m = expanded && findMatch(expanded);
+      if (m && m.status === "LIVE") loadDetails(m, true).then(() => { if (expanded === m.id) renderMatches(); });
+    }
+    function eventsHTML(m, t) {
+      const d = details[m.id];
+      if (!d || (d.state === "loading" && !d.events.length)) return `<div class="events"><div class="ev-note">${t.loadingEvents}</div></div>`;
+      if (!d.events.length) return `<div class="events"><div class="ev-note ${d.state === "err" ? "err" : ""}">${d.state === "err" ? t.eventsFailed : t.noEvents}</div></div>`;
+      const icon = { goal: "⚽", yellow: "🟨", red: "🟥", sub: "🔄" };
+      const rows = d.events.map(e => {
+        let txt;
+        if (e.kind === "sub") txt = e.text.replace(/^Substitution,?\s*/i, "");
+        else {
+          const label = e.kind === "goal" ? (e.own ? "Own goal" : t.evGoal) : e.kind === "yellow" ? t.evYellow : t.evRed;
+          txt = `${label}${e.player ? " – " + e.player : ""}${e.team ? " (" + e.team + ")" : ""}`;
+        }
+        return `<div class="ev"><span class="min">${esc(e.min)}</span><span class="ico">${icon[e.kind]}</span><span class="txt">${esc(txt)}</span></div>`;
+      }).join("");
+      return `<div class="events">${rows}</div>`;
+    }
+
+    async function syncCountry(countryId, force) {
+      const stale = Date.now() - (cache.updated[countryId] || 0) > 60000;
+      if (syncing || (!force && !stale)) return;
+      syncing = true; syncError = false; newsError = false;
+      render();
+      const sources = leagueSources[countryId] || [];
+      const [results, newsResults] = await Promise.all([
+        Promise.allSettled(sources.map(fetchLeague)),
+        Promise.allSettled(sources.map(fetchNews))
+      ]);
+      const newsOk = newsResults.filter(r => r.status === "fulfilled");
+      if (newsOk.length) {
+        const seen = new Set();
+        cache.news[countryId] = newsOk.flatMap(r => r.value)
+          .filter(n => !seen.has(n.id) && seen.add(n.id))
+          .sort((a, b) => new Date(b.published) - new Date(a.published))
+          .slice(0, 40);
+        saveJSON("sd_cache", cache);
+      } else { newsError = true; }
+      const ok = results.filter(r => r.status === "fulfilled");
+      if (ok.length) {
+        const list = ok.flatMap(r => r.value).sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff)).slice(0, MAX_MATCHES);
+        countryMatches[countryId] = list;
+        cache.updated[countryId] = Date.now();
+        list.forEach(m => { if (savedMatches[m.id]) savedMatches[m.id] = m; });  // keep saved scores fresh
+        saveJSON("sd_cache", cache);
+        saveJSON("sd_saved", savedMatches);
+      } else {
+        syncError = true;
+      }
+      syncing = false;
+      render();
+      refreshExpanded();
+    }
+
+    function renderStaticLabels() {
+      const t = i18n[currentLang];
+      document.documentElement.lang = currentLang;
+      document.getElementById("settings-btn").textContent = t.settings;
+      const sb = document.getElementById("sync-btn");
+      sb.textContent = syncing ? t.syncing : t.syncFeed;
+      sb.disabled = syncing;
+      sb.style.opacity = syncing ? "0.6" : "";
+      document.getElementById("tab-feed").textContent = t.feed;
+      document.getElementById("tab-saved").textContent = t.savedTab;
+      document.getElementById("tab-news").textContent = t.news;
+      document.getElementById("modal-title").textContent = t.settings;
+      document.getElementById("close-modal-btn").textContent = t.done;
+      document.getElementById("lang-label").textContent = t.langLabel;
+      document.getElementById("league-mode-label").textContent = t.leagueModeLabel;
+      document.getElementById("native-league-text").textContent = t.nativeLeagueText;
+      document.getElementById("localize-leagues-toggle").checked = localizeLeagues;
+
+      document.querySelectorAll(".lang-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.lang === currentLang);
+      });
+    }
+
+    function renderPills() {
+      const container = document.getElementById("country-pills");
+      container.innerHTML = countries.map(c => {
+        const displayName = localizeLeagues ? c.names[currentLang] : c.names.en;
+        return `
+          <button class="pill ${c.id === selectedCountryId ? "active" : ""}" onclick="selectCountry('${c.id}')">
+            <span>${c.flag}</span>
+            <span>${displayName}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderNews(countryObj, countryName) {
+      const t = i18n[currentLang];
+      document.getElementById("active-country-title").textContent = `${countryObj.flag} ${countryName}`;
+      const sub = document.getElementById("active-country-sub");
+      sub.textContent = newsError ? t.newsFailed : t.newsSub;
+      sub.className = newsError ? "err" : "";
+
+      const all = cache.news[selectedCountryId] || [];
+      const items = (newsFilter === "transfers" ? all.filter(n => n.transfer) : all).slice(0, 20);
+      const chips = `<div class="chip-row">
+        <button class="chip ${newsFilter === "transfers" ? "active" : ""}" onclick="setNewsFilter('transfers')">${t.transfers}</button>
+        <button class="chip ${newsFilter === "all" ? "active" : ""}" onclick="setNewsFilter('all')">${t.all}</button>
+      </div>`;
+      const body = items.length ? items.map(n => {
+        const when = n.published ? new Date(n.published).toLocaleString(currentLang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+        return `
+          <article class="match-card">
+            <div class="card-top">
+              <span class="league-tag">${esc(formatLeague(n.league))}</span>
+              ${n.transfer ? `<span class="badge-transfer">${t.transferBadge}</span>` : ""}
+            </div>
+            <div class="news-headline">${esc(n.headline)}</div>
+            ${n.desc ? `<div class="news-desc">${esc(n.desc)}</div>` : ""}
+            <div class="card-footer">
+              <span>${esc(when)}</span>
+              ${n.link ? `<a class="news-link" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${t.readMore}</a>` : ""}
+            </div>
+          </article>`;
+      }).join("") : `<div class="match-card" style="text-align:center;color:var(--muted);font-size:0.85rem;">${syncing ? t.syncing : (all.length ? t.noTransfers : t.noNews)}</div>`;
+      document.getElementById("match-list").innerHTML = chips + body;
+    }
+    function setNewsFilter(f) { newsFilter = f; renderMatches(); }
+
+    function renderMatches() {
+      const t = i18n[currentLang];
+      const countryObj = countries.find(c => c.id === selectedCountryId);
+      const countryName = localizeLeagues ? countryObj.names[currentLang] : countryObj.names.en;
+      const leagueSub = localizeLeagues ? countryObj.leaguesSub[currentLang] : countryObj.leaguesSub.en;
+      if (activeTab === "news") { renderNews(countryObj, countryName); return; }
+      const saved = Object.values(savedMatches).sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff));
+
+      if (activeTab === "saved") {
+        document.getElementById("active-country-title").textContent = "★ " + t.savedTab;
+        document.getElementById("active-country-sub").textContent = "";
+        document.getElementById("active-country-sub").className = "";
+      } else {
+        document.getElementById("active-country-title").textContent = `${countryObj.flag} ${countryName}`;
+        const sub = document.getElementById("active-country-sub");
+        sub.textContent = syncError ? t.syncFailed : `${leagueSub} • ${t.latestCount}`;
+        sub.className = syncError ? "err" : "";
+      }
+
+      const matches = activeTab === "saved" ? saved : (countryMatches[selectedCountryId] || []).slice(0, MAX_MATCHES);
+      const listEl = document.getElementById("match-list");
+      if (matches.length === 0) {
+        const msg = activeTab === "saved" ? t.noSaved : (syncing ? t.syncing : t.noMatches);
+        listEl.innerHTML = `<div class="match-card" style="text-align:center;color:var(--muted);font-size:0.85rem;">${msg}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = matches.map(m => {
+        const isLive = m.status === "LIVE";
+        const isSaved = !!savedMatches[m.id];
+        const when = new Date(m.kickoff).toLocaleString(currentLang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+        const clock = m.time === "HT" ? t.ht : m.time;
+        return `
+          <article class="match-card tappable ${isLive ? "is-live" : ""}" data-id="${esc(m.id)}" onclick="toggleDetails(this.dataset.id)">
+            <div class="card-top">
+              <span class="league-tag">${esc(formatLeague(m.league))}</span>
+              ${isLive
+                ? `<span class="badge-live"><span class="dot"></span>${t.live} • ${esc(clock)}</span>`
+                : `<span class="badge-ft">${t.ft}</span>`
+              }
+            </div>
+            <div class="teams-row">
+              <span class="team-name">${esc(m.home)}</span>
+              <span class="score-pill">${m.homeScore} – ${m.awayScore}</span>
+              <span class="team-name away">${esc(m.away)}</span>
+            </div>
+            <div class="card-footer">
+              <span>${isLive ? t.inProgress : t.finalResult} · ${esc(when)} · ${t.details} ${expanded === m.id ? "▴" : "▾"}</span>
+              <button class="save-btn" data-id="${esc(m.id)}" onclick="event.stopPropagation(); toggleSave(this.dataset.id)">${isSaved ? t.saved : t.save}</button>
+            </div>
+            ${expanded === m.id ? eventsHTML(m, t) : ""}
+          </article>
+        `;
+      }).join("");
+    }
+
+    function setTabClasses() {
+      ["feed", "news", "saved"].forEach(k => document.getElementById("tab-" + k).classList.toggle("active", activeTab === k));
+    }
+
+    function selectCountry(id) {
+      selectedCountryId = id;
+      if (activeTab === "saved") activeTab = "feed";
+      syncError = false; newsError = false;
+      setTabClasses();
+      render();
+      syncCountry(id, false);
+    }
+
+    function toggleSave(id) {
+      if (savedMatches[id]) {
+        delete savedMatches[id];
+      } else {
+        const m = Object.values(countryMatches).flat().find(x => x.id === id);
+        if (m) savedMatches[id] = m;
+      }
+      saveJSON("sd_saved", savedMatches);
+      renderMatches();
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      setTabClasses();
+      renderMatches();
+    }
+
+    async function syncFeed() {
+      await syncCountry(selectedCountryId, true);
+    }
+
+    function openSettings() {
+      document.getElementById("settings-modal").classList.add("open");
+    }
+
+    function closeSettings() {
+      document.getElementById("settings-modal").classList.remove("open");
+    }
+
+    function closeSettingsOnBackdrop(e) {
+      if (e.target.id === "settings-modal") closeSettings();
+    }
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem("sd_lang", lang);
+      render();
+    }
+
+    function toggleLocalizeLeagues(checked) {
+      localizeLeagues = checked;
+      localStorage.setItem("sd_localize_leagues", checked);
+      render();
+    }
+
+    function render() {
+      renderStaticLabels();
+      renderPills();
+      renderMatches();
+    }
+
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeSettings(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) syncCountry(selectedCountryId, false); });
+    setInterval(() => { if (!document.hidden) syncCountry(selectedCountryId, false); }, 60000);
+
+    render();
+    syncCountry(selectedCountryId, false);
+  </script>
+</body>
+</html>
