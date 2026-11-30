@@ -297,6 +297,8 @@
     .ev-note { font-size:.78rem; color:var(--muted); }
     .ev-note.err { color:#f87171; }
 
+    .orig-btn { background:none; border:none; color:var(--muted); font-size:.74rem; font-weight:700; cursor:pointer; padding:0; margin-top:8px; text-align:left; display:block; }
+
     /* Bottom Navigation */
     .bottom-nav {
       position: fixed;
@@ -489,6 +491,14 @@
         </div>
       </div>
 
+      <div class="setting-group">
+        <span class="setting-label" id="news-tr-label">News</span>
+        <label class="toggle-row">
+          <span id="news-tr-text">Translate news</span>
+          <input type="checkbox" id="translate-news-toggle" checked onchange="toggleTranslateNews(this.checked)" />
+        </label>
+      </div>
+
       <div class="setting-group" style="margin-bottom: 0;">
         <span class="setting-label" id="league-mode-label">Competition Names</span>
         <label class="toggle-row">
@@ -510,6 +520,13 @@
 
     const i18n = {
       en: {
+        translateNews: "Translate news into my language",
+        translated: "Translated",
+        showOriginal: "Show original",
+        showTranslation: "Show translation",
+        translating: "Translating…",
+        trFailed: "Translation unavailable",
+        evSub: "Substitution",
         details: "Details",
         noEvents: "No match events yet.",
         loadingEvents: "Loading match events…",
@@ -549,6 +566,13 @@
         noSaved: "No saved matches yet."
       },
       de: {
+        translateNews: "News in meine Sprache übersetzen",
+        translated: "Übersetzt",
+        showOriginal: "Original anzeigen",
+        showTranslation: "Übersetzung anzeigen",
+        translating: "Übersetze…",
+        trFailed: "Übersetzung nicht verfügbar",
+        evSub: "Wechsel",
         details: "Spielverlauf",
         noEvents: "Noch keine Spielereignisse.",
         loadingEvents: "Lade Spielereignisse…",
@@ -588,6 +612,13 @@
         noSaved: "Noch keine gespeicherten Spiele."
       },
       tr: {
+        translateNews: "Haberleri dilime çevir",
+        translated: "Çevrildi",
+        showOriginal: "Orijinali göster",
+        showTranslation: "Çeviriyi göster",
+        translating: "Çevriliyor…",
+        trFailed: "Çeviri kullanılamıyor",
+        evSub: "Oyuncu değişikliği",
         details: "Maç detayları",
         noEvents: "Henüz maç olayı yok.",
         loadingEvents: "Maç olayları yükleniyor…",
@@ -857,6 +888,83 @@
       return (data.events || []).map(ev => parseEvent(ev, src.name, src.slug)).filter(Boolean);
     }
 
+    /* ---------- news translation ---------- */
+    cache.tr = cache.tr || {};
+    let translateNewsOn = localStorage.getItem("sd_translate_news") !== "false";
+    const showOrig = {}, trInflight = new Set(), trFailedSet = new Set();
+    let trPending = 0, trRenderTimer = null, trError = false;
+    const trKey = text => currentLang + "|" + text;
+    const trActive = () => translateNewsOn && currentLang !== "en";
+    const trGet = text => cache.tr[trKey(text)];
+    const shown = (text, id) => (!trActive() || showOrig[id]) ? text : (trGet(text) || text);
+
+    async function translateText(text, tl) {
+      const attempts = [
+        async () => {
+          const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 10000);
+          try {
+            const res = await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=" + tl + "&q=" + encodeURIComponent(text), { signal: ctrl.signal });
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const d = await res.json();
+            const out = (d[0] || []).map(x => x[0]).join("");
+            if (!out) throw new Error("empty");
+            return out;
+          } finally { clearTimeout(timer); }
+        },
+        async () => {
+          const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 10000);
+          try {
+            const res = await fetch("https://api.mymemory.translated.net/get?langpair=en|" + tl + "&q=" + encodeURIComponent(text.slice(0, 480)), { signal: ctrl.signal });
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const d = await res.json();
+            const out = d && d.responseData && d.responseData.translatedText;
+            if (!out || /MYMEMORY WARNING|INVALID/i.test(out)) throw new Error("no result");
+            return out;
+          } finally { clearTimeout(timer); }
+        }
+      ];
+      let err;
+      for (const f of attempts) { try { return await f(); } catch (e) { err = e; } }
+      throw err;
+    }
+    function scheduleNewsRender() {
+      if (trRenderTimer) return;
+      trRenderTimer = setTimeout(() => { trRenderTimer = null; if (activeTab === "news") renderMatches(); }, 150);
+    }
+    function ensureTranslations(items) {
+      if (!trActive()) return;
+      const tl = currentLang, texts = [];
+      items.forEach(n => [n.headline, n.desc].forEach(t => {
+        const k = tl + "|" + t;
+        if (t && !cache.tr[k] && !trInflight.has(k) && !trFailedSet.has(k) && !texts.includes(t)) texts.push(t);
+      }));
+      if (!texts.length) return;
+      texts.forEach(t => trInflight.add(tl + "|" + t));
+      trPending += texts.length;
+      let i = 0;
+      const worker = async () => {
+        while (i < texts.length) {
+          const t = texts[i++], k = tl + "|" + t;
+          try { cache.tr[k] = await translateText(t, tl); trError = false; }
+          catch (e) { trFailedSet.add(k); trError = true; }
+          trInflight.delete(k); trPending--;
+          scheduleNewsRender();
+        }
+      };
+      Promise.all([worker(), worker(), worker(), worker()]).then(() => {
+        const keys = Object.keys(cache.tr);
+        if (keys.length > 500) keys.slice(0, keys.length - 400).forEach(k => delete cache.tr[k]);
+        saveJSON("sd_cache", cache);
+      });
+    }
+    function toggleTranslateNews(on) {
+      translateNewsOn = on;
+      localStorage.setItem("sd_translate_news", on);
+      trFailedSet.clear(); trError = false;
+      render();
+    }
+    function toggleOrig(id) { showOrig[id] = !showOrig[id]; renderMatches(); }
+
     /* ---------- match events (goals, cards, substitutions) ---------- */
     cache.events = cache.events || {};
     let expanded = null;
@@ -930,7 +1038,13 @@
       const icon = { goal: "⚽", yellow: "🟨", red: "🟥", sub: "🔄" };
       const rows = d.events.map(e => {
         let txt;
-        if (e.kind === "sub") txt = e.text.replace(/^Substitution,?\s*/i, "");
+        if (e.kind === "sub") {
+          if (/replaces/i.test(e.text)) txt = e.text.replace(/^Substitution,?\s*/i, "");
+          else {
+            const who = e.player || e.text.replace(/\s*Substitution\s*$/i, "");
+            txt = `${t.evSub} – ${who}${e.team ? " (" + e.team + ")" : ""}`;
+          }
+        }
         else {
           const label = e.kind === "goal" ? (e.own ? "Own goal" : t.evGoal) : e.kind === "yellow" ? t.evYellow : t.evRed;
           txt = `${label}${e.player ? " – " + e.player : ""}${e.team ? " (" + e.team + ")" : ""}`;
@@ -987,6 +1101,9 @@
       document.getElementById("tab-feed").textContent = t.feed;
       document.getElementById("tab-saved").textContent = t.savedTab;
       document.getElementById("tab-news").textContent = t.news;
+      document.getElementById("news-tr-label").textContent = t.news;
+      document.getElementById("news-tr-text").textContent = t.translateNews;
+      document.getElementById("translate-news-toggle").checked = translateNewsOn;
       document.getElementById("modal-title").textContent = t.settings;
       document.getElementById("close-modal-btn").textContent = t.done;
       document.getElementById("lang-label").textContent = t.langLabel;
@@ -1016,7 +1133,7 @@
       const t = i18n[currentLang];
       document.getElementById("active-country-title").textContent = `${countryObj.flag} ${countryName}`;
       const sub = document.getElementById("active-country-sub");
-      sub.textContent = newsError ? t.newsFailed : t.newsSub;
+      sub.textContent = newsError ? t.newsFailed : (trActive() && trError ? `${t.newsSub} • ${t.trFailed}` : (trActive() && trPending > 0 ? `${t.newsSub} • ${t.translating}` : t.newsSub));
       sub.className = newsError ? "err" : "";
 
       const all = cache.news[selectedCountryId] || [];
@@ -1027,14 +1144,17 @@
       </div>`;
       const body = items.length ? items.map(n => {
         const when = n.published ? new Date(n.published).toLocaleString(currentLang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+        const hasTr = trActive() && (trGet(n.headline) || trGet(n.desc));
+        const showingTr = hasTr && !showOrig[n.id];
         return `
           <article class="match-card">
             <div class="card-top">
               <span class="league-tag">${esc(formatLeague(n.league))}</span>
               ${n.transfer ? `<span class="badge-transfer">${t.transferBadge}</span>` : ""}
             </div>
-            <div class="news-headline">${esc(n.headline)}</div>
-            ${n.desc ? `<div class="news-desc">${esc(n.desc)}</div>` : ""}
+            <div class="news-headline">${esc(shown(n.headline, n.id))}</div>
+            ${n.desc ? `<div class="news-desc">${esc(shown(n.desc, n.id))}</div>` : ""}
+            ${hasTr ? `<button type="button" class="orig-btn" data-id="${esc(n.id)}" onclick="toggleOrig(this.dataset.id)">🌐 ${showingTr ? t.translated + " · " + t.showOriginal : t.showTranslation}</button>` : ""}
             <div class="card-footer">
               <span>${esc(when)}</span>
               ${n.link ? `<a class="news-link" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${t.readMore}</a>` : ""}
@@ -1042,6 +1162,7 @@
           </article>`;
       }).join("") : `<div class="match-card" style="text-align:center;color:var(--muted);font-size:0.85rem;">${syncing ? t.syncing : (all.length ? t.noTransfers : t.noNews)}</div>`;
       document.getElementById("match-list").innerHTML = chips + body;
+      if (trActive()) ensureTranslations(items);
     }
     function setNewsFilter(f) { newsFilter = f; renderMatches(); }
 
@@ -1149,6 +1270,7 @@
 
     function setLanguage(lang) {
       currentLang = lang;
+      trFailedSet.clear(); trError = false;
       localStorage.setItem("sd_lang", lang);
       render();
     }
