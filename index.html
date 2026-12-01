@@ -833,7 +833,7 @@
       const errs = [];
       for (const a of attempts) {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 15000);
+        const timer = setTimeout(() => ctrl.abort(), 9000);
         try {
           const res = await fetch(a.url, { signal: ctrl.signal });
           if (!res.ok) throw new Error("HTTP " + res.status);
@@ -901,9 +901,25 @@
     }
 
     async function fetchLeague(src) {
-      const now = new Date(), from = new Date(now.getTime() - 6 * 864e5), to = new Date(now.getTime() + 864e5);
-      const data = await espnJson(`${src.slug}/scoreboard`, `limit=60&dates=${ymd(from)}-${ymd(to)}`);
-      return (data.events || []).map(ev => parseEvent(ev, src.name, src.slug)).filter(Boolean);
+      // One day at a time (today first, same request that loads fine in a browser), walking back until we have enough matches.
+      const out = [], seen = new Set();
+      let okCount = 0, fails = 0, lastErr;
+      for (let i = 0; i < 7 && out.length < MAX_MATCHES; i++) {
+        const day = new Date(Date.now() - i * 864e5);
+        try {
+          const data = await espnJson(`${src.slug}/scoreboard`, i === 0 ? "" : `dates=${ymd(day)}`);
+          okCount++; fails = 0;
+          (data.events || []).forEach(ev => {
+            const m = parseEvent(ev, src.name, src.slug);
+            if (m && !seen.has(m.id)) { seen.add(m.id); out.push(m); }
+          });
+        } catch (err) {
+          lastErr = err; fails++;
+          if (okCount === 0 || fails >= 2) break;
+        }
+      }
+      if (okCount === 0) throw lastErr;
+      return out;
     }
 
     /* ---------- news translation ---------- */
