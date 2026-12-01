@@ -460,6 +460,7 @@
       <button class="settings-btn" id="settings-btn" onclick="openSettings()">Settings</button>
     </header>
 
+    <div class="country-pills" id="sport-pills"></div>
     <div class="country-pills" id="country-pills"></div>
 
     <div class="status-bar">
@@ -536,6 +537,8 @@
 
     const i18n = {
       en: {
+        sportFootball: "Football",
+        latestGames: "Latest games",
         timeFormat: "Time format",
         timeAuto: "Auto",
         time12: "12-hour",
@@ -589,6 +592,8 @@
         noSaved: "No saved matches yet."
       },
       de: {
+        sportFootball: "Fußball",
+        latestGames: "Letzte Spiele",
         timeFormat: "Zeitformat",
         timeAuto: "Automatisch",
         time12: "12 Std.",
@@ -642,6 +647,8 @@
         noSaved: "Noch keine gespeicherten Spiele."
       },
       tr: {
+        sportFootball: "Futbol",
+        latestGames: "Son maçlar",
         timeFormat: "Saat biçimi",
         timeAuto: "Otomatik",
         time12: "12 saat",
@@ -837,7 +844,7 @@
     }
 
     /* ---------- live data (ESPN public scoreboard) ---------- */
-    const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/";
+    const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
     const leagueSources = {
       de: [{ slug: "ger.1", name: "Bundesliga" }, { slug: "ger.2", name: "2. Bundesliga" }],
       tr: [{ slug: "tur.1", name: "Süper Lig" }],
@@ -854,8 +861,23 @@
       br: [{ slug: "bra.1", name: "Brasileirão Série A" }],
       ar: [{ slug: "arg.1", name: "Liga Profesional" }],
       sa: [{ slug: "ksa.1", name: "Saudi Pro League" }],
-      jp: [{ slug: "jpn.1", name: "J1 League" }]
+      jp: [{ slug: "jpn.1", name: "J1 League" }],
+      nba: [{ slug: "basketball/nba", name: "NBA", days: 7, max: 8 }],
+      nfl: [{ slug: "football/nfl", name: "NFL", days: 12, max: 8 }],
+      nhl: [{ slug: "hockey/nhl", name: "NHL", days: 7, max: 8 }]
     };
+    Object.values(leagueSources).forEach(list => list.forEach(s => { if (!s.slug.includes("/")) s.slug = "soccer/" + s.slug; }));
+
+    const SPORTS = {
+      soccer: { emoji: "⚽" },
+      nba: { emoji: "🏀", league: "NBA" },
+      nfl: { emoji: "🏈", league: "NFL" },
+      nhl: { emoji: "🏒", league: "NHL" }
+    };
+    let selectedSport = localStorage.getItem("sd_sport");
+    if (!SPORTS[selectedSport]) selectedSport = "soccer";
+    const activeKey = () => selectedSport === "soccer" ? selectedCountryId : selectedSport;
+    const maxFor = key => (leagueSources[key] && leagueSources[key][0] && leagueSources[key][0].max) || MAX_MATCHES;
 
     let lastDetail = "";
     async function espnJson(path, query) {
@@ -921,8 +943,10 @@
       if (/POSTPONED|CANCEL|ABANDON|FORFEIT|DELAYED/i.test(type.name || "")) return null;
       const live = type.state === "in";
       const half = /HALFTIME/i.test(type.name || "");
+      const isSoccer = slug.startsWith("soccer/");
       return {
-        id: String(ev.id),
+        id: isSoccer ? String(ev.id) : "us:" + ev.id,
+        sport: isSoccer ? "soccer" : "us",
         league: leagueName,
         slug,
         home: home.team.shortDisplayName || home.team.displayName,
@@ -930,7 +954,9 @@
         homeScore: Number(home.score) || 0,
         awayScore: Number(away.score) || 0,
         status: live ? "LIVE" : "FT",
-        time: live ? (half ? "HT" : (ev.status.displayClock || "")) : "FT",
+        time: live
+          ? (isSoccer ? (half ? "HT" : (ev.status.displayClock || "")) : (type.shortDetail || ev.status.displayClock || ""))
+          : (isSoccer ? "FT" : (type.shortDetail || "Final")),
         kickoff: ev.date
       };
     }
@@ -939,7 +965,8 @@
       // One day at a time (today first, same request that loads fine in a browser), walking back until we have enough matches.
       const out = [], seen = new Set();
       let okCount = 0, fails = 0, lastErr;
-      for (let i = 0; i < 7 && out.length < MAX_MATCHES; i++) {
+      const cap = src.max || MAX_MATCHES;
+      for (let i = 0; i < (src.days || 7) && out.length < cap; i++) {
         const day = new Date(Date.now() - i * 864e5);
         try {
           const data = await espnJson(`${src.slug}/scoreboard`, i === 0 ? "" : `dates=${ymd(day)}`);
@@ -1040,14 +1067,14 @@
     const details = {};
 
     function slugFor(m) {
-      if (m.slug) return m.slug;
+      if (m.slug) return m.slug.includes("/") ? m.slug : "soccer/" + m.slug;
       for (const list of Object.values(leagueSources)) { const s = list.find(x => x.name === m.league); if (s) return s.slug; }
       return null;
     }
     function findMatch(id) {
       return Object.values(countryMatches).flat().find(x => x.id === id) || savedMatches[id] || null;
     }
-    const HIGHLIGHT_SLUGS = new Set(["ger.1", "ger.2", "tur.1", "eng.1", "esp.1"]);
+    const HIGHLIGHT_SLUGS = new Set(["soccer/ger.1", "soccer/ger.2", "soccer/tur.1", "soccer/eng.1", "soccer/esp.1"]);
     cache.vids = cache.vids || {};
     let clipPlaying = null;
     function parseVideos(data) {
@@ -1196,7 +1223,7 @@
       if (ok.length && fresh.length === 0 && (countryMatches[countryId] || []).length) {
         // reachable but empty (e.g. quiet day / partial response): keep what we already have, retry next time
       } else if (ok.length) {
-        const list = fresh.sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff)).slice(0, MAX_MATCHES);
+        const list = fresh.sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff)).slice(0, maxFor(countryId));
         countryMatches[countryId] = list;
         cache.updated[countryId] = Date.now();
         list.forEach(m => { if (savedMatches[m.id]) savedMatches[m.id] = m; });  // keep saved scores fresh
@@ -1245,8 +1272,26 @@
       });
     }
 
+    function renderSportPills() {
+      const t = i18n[currentLang];
+      document.getElementById("sport-pills").innerHTML = Object.keys(SPORTS).map(k => `
+        <button class="pill ${k === selectedSport ? "active" : ""}" onclick="selectSport('${k}')">
+          <span>${SPORTS[k].emoji}</span><span>${k === "soccer" ? t.sportFootball : SPORTS[k].league}</span>
+        </button>`).join("");
+    }
+    function selectSport(k) {
+      if (k === selectedSport) return;
+      selectedSport = k;
+      localStorage.setItem("sd_sport", k);
+      newsFilter = k === "soccer" ? "transfers" : "all";
+      expanded = null; clipPlaying = null; syncError = false; newsError = false;
+      render();
+      syncCountry(activeKey(), false);
+    }
+
     function renderPills() {
       const container = document.getElementById("country-pills");
+      container.style.display = selectedSport === "soccer" ? "" : "none";
       container.innerHTML = countries.map(c => {
         const displayName = localizeLeagues ? c.names[currentLang] : c.names.en;
         return `
@@ -1265,7 +1310,7 @@
       sub.textContent = newsError ? t.newsFailed : (trActive() && trError ? `${t.newsSub} • ${t.trFailed}` : (trActive() && trPending > 0 ? `${t.newsSub} • ${t.translating}` : t.newsSub));
       sub.className = newsError ? "err" : "";
 
-      const all = cache.news[selectedCountryId] || [];
+      const all = cache.news[activeKey()] || [];
       const items = (newsFilter === "transfers" ? all.filter(n => n.transfer) : all).slice(0, 20);
       const chips = `<div class="chip-row">
         <button class="chip ${newsFilter === "transfers" ? "active" : ""}" onclick="setNewsFilter('transfers')">${t.transfers}</button>
@@ -1297,9 +1342,10 @@
 
     function renderMatches() {
       const t = i18n[currentLang];
-      const countryObj = countries.find(c => c.id === selectedCountryId);
-      const countryName = localizeLeagues ? countryObj.names[currentLang] : countryObj.names.en;
-      const leagueSub = localizeLeagues ? countryObj.leaguesSub[currentLang] : countryObj.leaguesSub.en;
+      const isFootball = selectedSport === "soccer";
+      const countryObj = isFootball ? countries.find(c => c.id === selectedCountryId) : { flag: SPORTS[selectedSport].emoji };
+      const countryName = isFootball ? (localizeLeagues ? countryObj.names[currentLang] : countryObj.names.en) : SPORTS[selectedSport].league;
+      const leagueSub = isFootball ? (localizeLeagues ? countryObj.leaguesSub[currentLang] : countryObj.leaguesSub.en) : "";
       if (activeTab === "news") { renderNews(countryObj, countryName); return; }
       const saved = Object.values(savedMatches).sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff));
 
@@ -1310,11 +1356,11 @@
       } else {
         document.getElementById("active-country-title").textContent = `${countryObj.flag} ${countryName}`;
         const sub = document.getElementById("active-country-sub");
-        sub.textContent = syncError ? `${t.syncFailed} [${syncDetail}]` : `${leagueSub} • ${t.latestCount}`;
+        sub.textContent = syncError ? `${t.syncFailed} [${syncDetail}]` : (isFootball ? `${leagueSub} • ${t.latestCount}` : t.latestGames);
         sub.className = syncError ? "err" : "";
       }
 
-      const matches = activeTab === "saved" ? saved : (countryMatches[selectedCountryId] || []).slice(0, MAX_MATCHES);
+      const matches = activeTab === "saved" ? saved : (countryMatches[activeKey()] || []).slice(0, maxFor(activeKey()));
       const listEl = document.getElementById("match-list");
       if (matches.length === 0) {
         const msg = activeTab === "saved" ? t.noSaved : (syncing ? t.syncing : t.noMatches);
@@ -1327,13 +1373,14 @@
         const isSaved = !!savedMatches[m.id];
         const when = new Date(m.kickoff).toLocaleString(currentLang, { weekday: "short", hour: "2-digit", minute: "2-digit", ...timeOpts() });
         const clock = m.time === "HT" ? t.ht : m.time;
+        const canOpen = m.sport !== "us";
         return `
-          <article class="match-card tappable ${isLive ? "is-live" : ""}" data-id="${esc(m.id)}" onclick="toggleDetails(this.dataset.id)">
+          <article class="match-card ${canOpen ? "tappable" : ""} ${isLive ? "is-live" : ""}" data-id="${esc(m.id)}" ${canOpen ? 'onclick="toggleDetails(this.dataset.id)"' : ""}>
             <div class="card-top">
               <span class="league-tag">${esc(formatLeague(m.league))}</span>
               ${isLive
                 ? `<span class="badge-live"><span class="dot"></span>${t.live} • ${esc(clock)}</span>`
-                : `<span class="badge-ft">${t.ft}</span>`
+                : `<span class="badge-ft">${canOpen ? t.ft : esc(m.time)}</span>`
               }
             </div>
             <div class="teams-row">
@@ -1342,10 +1389,10 @@
               <span class="team-name away">${esc(m.away)}</span>
             </div>
             <div class="card-footer">
-              <span>${isLive ? t.inProgress : t.finalResult} · ${esc(when)} · ${t.details} ${expanded === m.id ? "▴" : "▾"}</span>
+              <span>${isLive ? t.inProgress : t.finalResult} · ${esc(when)}${canOpen ? ` · ${t.details} ${expanded === m.id ? "▴" : "▾"}` : ""}</span>
               <button class="save-btn" data-id="${esc(m.id)}" onclick="event.stopPropagation(); toggleSave(this.dataset.id)">${isSaved ? t.saved : t.save}</button>
             </div>
-            ${expanded === m.id ? eventsHTML(m, t) : ""}
+            ${canOpen && expanded === m.id ? eventsHTML(m, t) : ""}
           </article>
         `;
       }).join("");
@@ -1382,7 +1429,7 @@
     }
 
     async function syncFeed() {
-      await syncCountry(selectedCountryId, true);
+      await syncCountry(activeKey(), true);
     }
 
     function openSettings() {
@@ -1412,16 +1459,17 @@
 
     function render() {
       renderStaticLabels();
+      renderSportPills();
       renderPills();
       renderMatches();
     }
 
     document.addEventListener("keydown", e => { if (e.key === "Escape") closeSettings(); });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) syncCountry(selectedCountryId, false); });
-    setInterval(() => { if (!document.hidden) syncCountry(selectedCountryId, false); }, 60000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) syncCountry(activeKey(), false); });
+    setInterval(() => { if (!document.hidden) syncCountry(activeKey(), false); }, 60000);
 
     render();
-    syncCountry(selectedCountryId, false);
+    syncCountry(activeKey(), false);
   </script>
 </body>
 </html>
