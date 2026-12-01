@@ -826,7 +826,6 @@
     async function espnJson(path, query) {
       const direct = ESPN + path + (query ? "?" + query : "");
       const attempts = [direct];
-      if (query) attempts.push(ESPN + path);                                               // simpler request
       attempts.push("https://api.allorigins.win/raw?url=" + encodeURIComponent(direct));   // proxy fallback
       let lastErr;
       for (const url of attempts) {
@@ -1139,8 +1138,11 @@
         saveJSON("sd_cache", cache);
       } else { newsError = true; }
       const ok = results.filter(r => r.status === "fulfilled");
-      if (ok.length) {
-        const list = ok.flatMap(r => r.value).sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff)).slice(0, MAX_MATCHES);
+      const fresh = ok.flatMap(r => r.value);
+      if (ok.length && fresh.length === 0 && (countryMatches[countryId] || []).length) {
+        // reachable but empty (e.g. quiet day / partial response): keep what we already have, retry next time
+      } else if (ok.length) {
+        const list = fresh.sort((a, b) => new Date(b.kickoff) - new Date(a.kickoff)).slice(0, MAX_MATCHES);
         countryMatches[countryId] = list;
         cache.updated[countryId] = Date.now();
         list.forEach(m => { if (savedMatches[m.id]) savedMatches[m.id] = m; });  // keep saved scores fresh
