@@ -825,22 +825,25 @@
     let lastDetail = "";
     async function espnJson(path, query) {
       const direct = ESPN + path + (query ? "?" + query : "");
-      const attempts = [direct];
-      attempts.push("https://api.allorigins.win/raw?url=" + encodeURIComponent(direct));   // proxy fallback
-      let lastErr;
-      for (const url of attempts) {
+      const attempts = [
+        { name: "direct", url: direct },
+        { name: "retry", url: direct },
+        { name: "proxy", url: "https://api.allorigins.win/raw?url=" + encodeURIComponent(direct) }   // proxy fallback
+      ];
+      const errs = [];
+      for (const a of attempts) {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 10000);
+        const timer = setTimeout(() => ctrl.abort(), 15000);
         try {
-          const res = await fetch(url, { signal: ctrl.signal });
+          const res = await fetch(a.url, { signal: ctrl.signal });
           if (!res.ok) throw new Error("HTTP " + res.status);
           return await res.json();
         } catch (e) {
-          lastErr = e.name === "AbortError" ? new Error("timeout") : e;
+          errs.push(`${a.name}: ${e.name === "AbortError" ? "timeout" : (e.message || "network")}`);
         } finally { clearTimeout(timer); }
       }
-      lastDetail = (lastErr && lastErr.message) || "network";
-      throw lastErr;
+      lastDetail = errs.join(", ");
+      throw new Error(lastDetail);
     }
 
     function loadJSON(key, fallback) {
@@ -898,8 +901,8 @@
     }
 
     async function fetchLeague(src) {
-      const now = new Date(), from = new Date(now.getTime() - 9 * 864e5), to = new Date(now.getTime() + 864e5);
-      const data = await espnJson(`${src.slug}/scoreboard`, `limit=100&dates=${ymd(from)}-${ymd(to)}`);
+      const now = new Date(), from = new Date(now.getTime() - 6 * 864e5), to = new Date(now.getTime() + 864e5);
+      const data = await espnJson(`${src.slug}/scoreboard`, `limit=60&dates=${ymd(from)}-${ymd(to)}`);
       return (data.events || []).map(ev => parseEvent(ev, src.name, src.slug)).filter(Boolean);
     }
 
