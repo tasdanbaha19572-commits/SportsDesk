@@ -499,6 +499,15 @@
       </div>
 
       <div class="setting-group">
+        <span class="setting-label" id="time-label">Time format</span>
+        <div class="lang-options">
+          <button class="lang-btn" data-time="auto" onclick="setTimeFormat('auto')">Auto</button>
+          <button class="lang-btn" data-time="12" onclick="setTimeFormat('12')">12-hour</button>
+          <button class="lang-btn" data-time="24" onclick="setTimeFormat('24')">24-hour</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
         <span class="setting-label" id="news-tr-label">News</span>
         <label class="toggle-row">
           <span id="news-tr-text">Translate news</span>
@@ -527,6 +536,10 @@
 
     const i18n = {
       en: {
+        timeFormat: "Time format",
+        timeAuto: "Auto",
+        time12: "12-hour",
+        time24: "24-hour",
         hl: "Highlights",
         hlOpen: "Open video",
         hlFailed: "Video couldn't play (it may be region-locked).",
@@ -576,6 +589,10 @@
         noSaved: "No saved matches yet."
       },
       de: {
+        timeFormat: "Zeitformat",
+        timeAuto: "Automatisch",
+        time12: "12 Std.",
+        time24: "24 Std.",
         hl: "Highlights",
         hlOpen: "Video öffnen",
         hlFailed: "Video konnte nicht abgespielt werden (evtl. regional gesperrt).",
@@ -625,6 +642,10 @@
         noSaved: "Noch keine gespeicherten Spiele."
       },
       tr: {
+        timeFormat: "Saat biçimi",
+        timeAuto: "Otomatik",
+        time12: "12 saat",
+        time24: "24 saat",
         hl: "Özetler",
         hlOpen: "Videoyu aç",
         hlFailed: "Video oynatılamadı (bölge kısıtlaması olabilir).",
@@ -795,6 +816,20 @@
       "Saudi Pro League": { en: "Saudi Pro League", de: "Saudi Pro League", tr: "Suudi Pro Lig" },
       "J1 League": { en: "J1 League", de: "J1 League", tr: "Japonya J1 Ligi" }
     };
+
+    // Time format: Auto = follow the app language (English follows the phone's own 12/24-hour setting)
+    let timePref = localStorage.getItem("sd_time") || "auto";
+    const deviceCycle = (() => { try { return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle || "h23"; } catch (e) { return "h23"; } })();
+    function timeOpts() {
+      if (timePref === "12") return { hourCycle: "h12" };
+      if (timePref === "24") return { hourCycle: "h23" };
+      return currentLang === "en" ? { hourCycle: deviceCycle } : {};
+    }
+    function setTimeFormat(p) {
+      timePref = p;
+      localStorage.setItem("sd_time", p);
+      render();
+    }
 
     function formatLeague(rawLeague) {
       if (!localizeLeagues || !leagueTranslations[rawLeague]) return rawLeague;
@@ -1199,8 +1234,14 @@
       document.getElementById("native-league-text").textContent = t.nativeLeagueText;
       document.getElementById("localize-leagues-toggle").checked = localizeLeagues;
 
-      document.querySelectorAll(".lang-btn").forEach(btn => {
+      document.querySelectorAll(".lang-btn[data-lang]").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.lang === currentLang);
+      });
+      document.getElementById("time-label").textContent = t.timeFormat;
+      document.querySelectorAll(".lang-btn[data-time]").forEach(btn => {
+        const k = btn.dataset.time;
+        btn.textContent = k === "auto" ? t.timeAuto : k === "12" ? t.time12 : t.time24;
+        btn.classList.toggle("active", k === timePref);
       });
     }
 
@@ -1231,7 +1272,7 @@
         <button class="chip ${newsFilter === "all" ? "active" : ""}" onclick="setNewsFilter('all')">${t.all}</button>
       </div>`;
       const body = items.length ? items.map(n => {
-        const when = n.published ? new Date(n.published).toLocaleString(currentLang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+        const when = n.published ? new Date(n.published).toLocaleString(currentLang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", ...timeOpts() }) : "";
         const hasTr = trActive() && (trGet(n.headline) || trGet(n.desc));
         const showingTr = hasTr && !showOrig[n.id];
         return `
@@ -1284,7 +1325,7 @@
       listEl.innerHTML = matches.map(m => {
         const isLive = m.status === "LIVE";
         const isSaved = !!savedMatches[m.id];
-        const when = new Date(m.kickoff).toLocaleString(currentLang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+        const when = new Date(m.kickoff).toLocaleString(currentLang, { weekday: "short", hour: "2-digit", minute: "2-digit", ...timeOpts() });
         const clock = m.time === "HT" ? t.ht : m.time;
         return `
           <article class="match-card tappable ${isLive ? "is-live" : ""}" data-id="${esc(m.id)}" onclick="toggleDetails(this.dataset.id)">
